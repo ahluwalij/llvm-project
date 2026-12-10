@@ -774,10 +774,15 @@ FunctionSummary *findCalleeFunctionSummary(ValueInfo VI, StringRef ModuleId) {
 // which also rejects ODR, available_externally and nobuiltin definitions. To
 // use the more conservative hasExactDefinition(), set
 // -stack-safety-use-exact-definition.
-bool isEligibleCallee(const GlobalValue *GV) {
-  if (getAnalysisOptions(GV->getContext()).stack_safety_use_exact_definition)
+//
+// If CheckLinkage is false, the linkage is not looked at: the caller picks the
+// definition that is used, e.g. the one that prevails when linking.
+bool isEligibleCallee(const GlobalValue *GV, bool CheckLinkage = true) {
+  if (CheckLinkage &&
+      getAnalysisOptions(GV->getContext()).stack_safety_use_exact_definition)
     return GV->hasExactDefinition();
-  return !GV->isDeclaration() && !GV->isInterposable();
+  return !GV->isDeclaration() &&
+         !GV->isInterposable(/*CheckNoIPA=*/true, CheckLinkage);
 }
 
 const Function *findCalleeInModule(const GlobalValue *GV) {
@@ -950,6 +955,11 @@ StackSafetyInfo::getParamAccesses(ModuleSummaryIndex &Index) const {
   // Implementation transforms internal representation of parameter information
   // into FunctionSummary format.
   std::vector<FunctionSummary::ParamAccess> ParamAccesses;
+  // How the parameters are accessed is only valid if this function is the one
+  // that executes. This may not hold, e.g. due to semantic interposition or
+  // noipa (see isEligibleCallee). The users of the summary check the linkage.
+  if (!isEligibleCallee(F, /*CheckLinkage=*/false))
+    return ParamAccesses;
   for (const auto &KV : getInfo().Info.Params) {
     auto &PS = KV.second;
     // Parameter accessed by any or unknown offset, represented as FullSet by
