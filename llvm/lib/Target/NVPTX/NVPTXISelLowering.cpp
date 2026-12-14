@@ -684,8 +684,13 @@ NVPTXTargetLowering::NVPTXTargetLowering(const NVPTXTargetMachine &TM,
     setOperationAction(ISD::BR_CC, VT, Expand);
   }
 
-  setOperationAction(ISD::SDIVREM, {MVT::i32, MVT::i64}, Expand);
-  setOperationAction(ISD::UDIVREM, {MVT::i32, MVT::i64}, Expand);
+  // PTX has no combined divide/remainder instruction. Mark DIVREM as Expand
+  // for every legal scalar and packed integer type, so that generic code
+  // (e.g. the fixed-point division expansion) does not create unselectable
+  // nodes. v4i8 and v2i32 are already handled above.
+  setOperationAction({ISD::SDIVREM, ISD::UDIVREM},
+                     {MVT::i1, MVT::i16, MVT::i32, MVT::i64, MVT::v2i16},
+                     Expand);
 
   // We don't want ops like FMINIMUM or UMAX to be lowered to SETCC+VSELECT.
   setOperationAction(ISD::VSELECT, {MVT::v2f32, MVT::v2i32}, Expand);
