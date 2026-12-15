@@ -367,8 +367,9 @@ def expand_promoted_fmed3 : GICombineRule<
 
 } // End Predicates = [NotHasMed3_16]
 
-// Only the low 5 bits of a 32-bit bitfield extract offset are used. Replace a
-// constant offset of 32 or more with its low 5 bits.
+// Only the low 5 bits of a 32-bit bitfield extract offset are used, and the
+// low 6 bits of a 64-bit one. Replace a constant offset that is not less than
+// the bit width with its low bits.
 class bfe_constant_offset<dag pat> : GICombineRule<
   (defs root:$bfe),
   (match pat:$bfe,

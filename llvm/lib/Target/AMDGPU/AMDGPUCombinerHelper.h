@@ -55,9 +55,10 @@ public:
   /// is strictly better than narrowing.
   bool matchBinopWith32BitMask(Register X, Register Y) const;
 
-  /// Match a 32-bit bitfield extract (G_SBFX, G_UBFX, or the amdgcn sbfe and
-  /// ubfe intrinsics) whose constant offset is 32 or more. The hardware uses
-  /// only the low 5 bits of the offset.
+  /// Match a 32-bit or 64-bit bitfield extract (G_SBFX, G_UBFX, or the amdgcn
+  /// sbfe and ubfe intrinsics) whose constant offset is not less than the bit
+  /// width. The hardware uses only the low 5 bits of a 32-bit offset and the
+  /// low 6 bits of a 64-bit offset.
   bool matchBFEConstantOffset(MachineInstr &MI) const;
   void applyBFEConstantOffset(MachineInstr &MI) const;
 

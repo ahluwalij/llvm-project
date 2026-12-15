@@ -592,14 +592,13 @@ static unsigned getBFEOffsetOperandIdx(const MachineInstr &MI) {
 }
 
 bool AMDGPUCombinerHelper::matchBFEConstantOffset(MachineInstr &MI) const {
-  // Only the 32-bit form is masked. A 64-bit G_SBFX or G_UBFX offset can be
-  // up to 63, so it must not be truncated to 5 bits.
-  if (MRI.getType(MI.getOperand(0).getReg()).getSizeInBits() != 32)
+  // The offset uses 5 bits in the 32-bit form and 6 bits in the 64-bit form.
+  unsigned Size = MRI.getType(MI.getOperand(0).getReg()).getSizeInBits();
+  if (Size != 32 && Size != 64)
     return false;
   auto Offset = getIConstantVRegValWithLookThrough(
       MI.getOperand(getBFEOffsetOperandIdx(MI)).getReg(), MRI);
-  // The value is 32 or more exactly when it needs more than 5 bits.
-  return Offset && Offset->Value.getActiveBits() > 5;
+  return Offset && Offset->Value.uge(Size);
 }
 
 void AMDGPUCombinerHelper::applyBFEConstantOffset(MachineInstr &MI) const {
@@ -608,9 +607,10 @@ void AMDGPUCombinerHelper::applyBFEConstantOffset(MachineInstr &MI) const {
   auto Offset = getIConstantVRegValWithLookThrough(OffsetReg, MRI);
   assert(Offset && "matchBFEConstantOffset requires a constant offset");
 
+  unsigned Size = MRI.getType(MI.getOperand(0).getReg()).getSizeInBits();
   Builder.setInstrAndDebugLoc(MI);
-  auto NewOffset = Builder.buildConstant(MRI.getType(OffsetReg),
-                                         Offset->Value.getZExtValue() & 31);
+  auto NewOffset = Builder.buildConstant(
+      MRI.getType(OffsetReg), Offset->Value.getZExtValue() & (Size - 1));
   Observer.changingInstr(MI);
   MI.getOperand(OffsetIdx).setReg(NewOffset.getReg(0));
   Observer.changedInstr(MI);
